@@ -625,10 +625,16 @@ func (sp *IndexedSplit) processVBlock(ctx context.Context, vbIdx int, dst *Block
 		} else {
 			hasCandidates = true
 			sp.candA = sp.candA[:0]
+			c := bm.Cursor()
+			c.Seek(vb.FileRowOffset)
+			next, ok := c.Next()
 			for r := range vb.Rows {
-				if !bm.Contains(vb.FileRowOffset + uint64(r)) {
-					sp.candA = append(sp.candA, uint16(r))
+				if ok && next == vb.FileRowOffset+uint64(r) {
+					next, ok = c.Next()
+
+					continue
 				}
+				sp.candA = append(sp.candA, uint16(r))
 			}
 		}
 		if len(sp.candA) == 0 {

@@ -1,0 +1,9 @@
+package parquetscan_test
+
+import "github.com/RoaringBitmap/roaring/v2/roaring64"
+
+func benchDV(v []uint64) *roaring64.Bitmap {
+	b := roaring64.New()
+	b.AddMany(v)
+	return b
+}

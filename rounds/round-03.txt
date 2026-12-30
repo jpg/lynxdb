@@ -1,0 +1,114 @@
+# goaring
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/catalog
+cpu: Apple M1 Max
+BenchmarkParseDeletionVectorV1_5PctOf1M-10        	    4836	     24955 ns/op	4013.65 MB/s	  107208 B/op	       7 allocs/op
+BenchmarkLoadDeletionVector_SmallPackedCold-10    	   31644	      3705 ns/op	    3039 B/op	      26 allocs/op
+BenchmarkLoadDeletionVector_WarmCache-10          	  657564	       182.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCachedDeletes-10                         	  396175	       298.1 ns/op	     256 B/op	       2 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/parquetscan
+cpu: Apple M1 Max
+BenchmarkDeletes/count/0pct-10         	    1202	     91515 ns/op
+BenchmarkDeletes/filter-group/0pct-10  	      39	   2611304 ns/op
+BenchmarkDeletes/sum/0pct-10           	      37	   3229986 ns/op
+BenchmarkDeletes/count/5pct-10         	     356	    330527 ns/op
+BenchmarkDeletes/filter-group/5pct-10  	      32	   3438374 ns/op
+BenchmarkDeletes/sum/5pct-10           	      24	   4650936 ns/op
+BenchmarkDeletes/count/30pct-10        	     226	    524393 ns/op
+BenchmarkDeletes/filter-group/30pct-10 	      33	   3282782 ns/op
+BenchmarkDeletes/sum/30pct-10          	      27	   4178557 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/exec
+cpu: Apple M1 Max
+BenchmarkDeletes/count/0pct-10         	     408	    283158 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1775982 B/op	     619 allocs/op
+BenchmarkDeletes/word/0pct-10          	      13	   8731740 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3044047 s3_B/op	60885075 B/op	    4707 allocs/op
+BenchmarkDeletes/severity/0pct-10      	     402	    298474 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1793638 B/op	     689 allocs/op
+BenchmarkDeletes/count/5pct-10         	     400	    287970 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1766215 B/op	     618 allocs/op
+BenchmarkDeletes/word/5pct-10          	      13	   9338125 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3192623 s3_B/op	61597774 B/op	    4986 allocs/op
+BenchmarkDeletes/severity/5pct-10      	      24	   4974148 ns/op	    182375 pq_B/op	        40.00 pq_gets/op	    217577 s3_B/op	15273268 B/op	    3995 allocs/op
+BenchmarkDeletes/count/30pct-10        	     406	    291199 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1770405 B/op	     618 allocs/op
+BenchmarkDeletes/word/30pct-10         	      13	   8913885 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3192623 s3_B/op	50585588 B/op	    4950 allocs/op
+BenchmarkDeletes/severity/30pct-10     	      27	   4346066 ns/op	    182375 pq_B/op	        40.00 pq_gets/op	    217577 s3_B/op	11403617 B/op	    3938 allocs/op
+PASS
+# today
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/catalog
+cpu: Apple M1 Max
+BenchmarkParseDeletionVectorV1_5PctOf1M-10        	    4340	     26552 ns/op	3772.25 MB/s	  104660 B/op	      44 allocs/op
+BenchmarkLoadDeletionVector_SmallPackedCold-10    	   29758	      3824 ns/op	    3141 B/op	      35 allocs/op
+BenchmarkLoadDeletionVector_WarmCache-10          	  635971	       192.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCachedDeletes-10                         	    6207	     16939 ns/op	  104880 B/op	      44 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/parquetscan
+cpu: Apple M1 Max
+BenchmarkDeletes/count/0pct-10         	    1190	     94683 ns/op
+BenchmarkDeletes/filter-group/0pct-10  	      39	   2642343 ns/op
+BenchmarkDeletes/sum/0pct-10           	      33	   3247467 ns/op
+BenchmarkDeletes/count/5pct-10         	     304	    387311 ns/op
+BenchmarkDeletes/filter-group/5pct-10  	      30	   3562514 ns/op
+BenchmarkDeletes/sum/5pct-10           	      22	   5003426 ns/op
+BenchmarkDeletes/count/30pct-10        	     145	    834068 ns/op
+BenchmarkDeletes/filter-group/30pct-10 	      31	   3723747 ns/op
+BenchmarkDeletes/sum/30pct-10          	      24	   4759323 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/exec
+cpu: Apple M1 Max
+BenchmarkDeletes/count/0pct-10         	     422	    281697 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1788229 B/op	     619 allocs/op
+BenchmarkDeletes/word/0pct-10          	      13	   9254580 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3044047 s3_B/op	61122411 B/op	    4714 allocs/op
+BenchmarkDeletes/severity/0pct-10      	     417	    282663 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1772090 B/op	     688 allocs/op
+BenchmarkDeletes/count/5pct-10         	     380	    313669 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1786818 B/op	     650 allocs/op
+BenchmarkDeletes/word/5pct-10          	      10	  10816642 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3192623 s3_B/op	62228259 B/op	    5057 allocs/op
+BenchmarkDeletes/severity/5pct-10      	      18	   6761287 ns/op	    182375 pq_B/op	        40.00 pq_gets/op	    217577 s3_B/op	15234575 B/op	    4025 allocs/op
+BenchmarkDeletes/count/30pct-10        	     244	    485736 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1768349 B/op	     650 allocs/op
+BenchmarkDeletes/word/30pct-10         	      12	   9638486 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3192623 s3_B/op	50672485 B/op	    5008 allocs/op
+BenchmarkDeletes/severity/30pct-10     	      24	   4917693 ns/op	    182375 pq_B/op	        40.00 pq_gets/op	    217577 s3_B/op	11673241 B/op	    3990 allocs/op
+PASS
+# control
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/catalog
+cpu: Apple M1 Max
+BenchmarkParseDeletionVectorV1_5PctOf1M-10        	    4569	     26769 ns/op	3741.67 MB/s	  104662 B/op	      44 allocs/op
+BenchmarkLoadDeletionVector_SmallPackedCold-10    	   31044	      3760 ns/op	    3141 B/op	      35 allocs/op
+BenchmarkLoadDeletionVector_WarmCache-10          	  649760	       186.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCachedDeletes-10                         	    6886	     16938 ns/op	  104875 B/op	      44 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/parquetscan
+cpu: Apple M1 Max
+BenchmarkDeletes/count/0pct-10         	    1197	     92181 ns/op
+BenchmarkDeletes/filter-group/0pct-10  	      45	   2606720 ns/op
+BenchmarkDeletes/sum/0pct-10           	      32	   3340816 ns/op
+BenchmarkDeletes/count/5pct-10         	     307	    389901 ns/op
+BenchmarkDeletes/filter-group/5pct-10  	      31	   3424434 ns/op
+BenchmarkDeletes/sum/5pct-10           	      24	   4725814 ns/op
+BenchmarkDeletes/count/30pct-10        	     142	    842824 ns/op
+BenchmarkDeletes/filter-group/30pct-10 	      30	   3557265 ns/op
+BenchmarkDeletes/sum/30pct-10          	      24	   4579248 ns/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/lynxbase/lynxdb/pkg/lake/exec
+cpu: Apple M1 Max
+BenchmarkDeletes/count/0pct-10         	     414	    283768 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1754182 B/op	     618 allocs/op
+BenchmarkDeletes/word/0pct-10          	      13	   8856103 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3044047 s3_B/op	60729027 B/op	    4712 allocs/op
+BenchmarkDeletes/severity/0pct-10      	     422	    279441 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1773701 B/op	     688 allocs/op
+BenchmarkDeletes/count/5pct-10         	     374	    317351 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1779579 B/op	     650 allocs/op
+BenchmarkDeletes/word/5pct-10          	      10	  10773096 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3192623 s3_B/op	61643230 B/op	    5047 allocs/op
+BenchmarkDeletes/severity/5pct-10      	      18	   6625998 ns/op	    182375 pq_B/op	        40.00 pq_gets/op	    217577 s3_B/op	15228541 B/op	    4025 allocs/op
+BenchmarkDeletes/count/30pct-10        	     246	    479949 ns/op	         0 pq_B/op	         0 pq_gets/op	     35202 s3_B/op	 1746533 B/op	     650 allocs/op
+BenchmarkDeletes/word/30pct-10         	      12	   9463004 ns/op	   2579409 pq_B/op	        26.00 pq_gets/op	   3192623 s3_B/op	50646729 B/op	    5006 allocs/op
+BenchmarkDeletes/severity/30pct-10     	      24	   4865620 ns/op	    182375 pq_B/op	        40.00 pq_gets/op	    217577 s3_B/op	11633933 B/op	    3983 allocs/op
+PASS

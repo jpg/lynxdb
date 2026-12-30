@@ -1,0 +1,42 @@
+package catalog
+
+import (
+	"bytes"
+	"context"
+	"testing"
+
+	"github.com/RoaringBitmap/roaring/v2/roaring64"
+
+	"github.com/lynxbase/lynxdb/pkg/objstore"
+)
+
+// The deletes of a 1M-row file with 5% deleted, already in the metadata cache.
+func BenchmarkCachedDeletes(b *testing.B) {
+	bm := roaring64.BitmapOf(every20()...)
+	raw, offs, err := EncodePuffinDeletionVectors([]PuffinDeletionVectorEntry{{ReferencedDataFile: "s3://lake/a.parquet", SnapshotID: 1, SequenceNumber: 2, Bitmap: bm}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	ctx, store := context.Background(), objstore.NewMemStore()
+	if _, err := store.Put(ctx, "dv.puffin", bytes.NewReader(raw), objstore.PutOptions{ContentLength: int64(len(raw))}); err != nil {
+		b.Fatal(err)
+	}
+	tasks := []FileScanTask{{DataFilePath: "s3://lake/a.parquet", RecordCount: 1_000_000, SequenceNumber: 1, DeletionVector: &DeletionVectorRef{
+		FilePath: "s3://lake/dv.puffin", FileSizeBytes: int64(len(raw)), ContentOffset: offs[0][0], ContentSizeInBytes: offs[0][1], Cardinality: 50_000, SequenceNumber: 2, ReferencedDataFile: "s3://lake/a.parquet"}}}
+	mc := NewMetadataCache(64<<20, nil, nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		out, err := LoadPositionDeletes(ctx, store, "lake", "", mc, tasks, nil)
+		if err != nil || len(out) != 1 {
+			b.Fatal(err)
+		}
+	}
+}
+
+func every20() []uint64 {
+	var v []uint64
+	for i := uint64(0); i < 1_000_000; i += 20 {
+		v = append(v, i)
+	}
+	return v
+}

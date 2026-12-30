@@ -1,0 +1,5 @@
+package lakeexec_test
+
+import "github.com/jpg/goaring/goaring64"
+
+func benchDV(v []uint64) *goaring64.Bitmap { return goaring64.Of(v...) }

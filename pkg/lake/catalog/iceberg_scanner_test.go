@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RoaringBitmap/roaring/v2/roaring64"
+	"github.com/jpg/goaring/goaring64"
 	"github.com/lynxbase/parquet-go"
 
 	"github.com/lynxbase/lynxdb/pkg/ir"
@@ -402,10 +402,8 @@ func TestPuffinMultiDVPackedRangedGETAndCache(t *testing.T) {
 	rawStore := objstore.NewMemStore()
 	store := &countingStore{Store: rawStore}
 
-	bm1 := roaring64.New()
-	bm1.AddMany([]uint64{1, 10, 100})
-	bm2 := roaring64.New()
-	bm2.AddMany([]uint64{2, 20, 200, 2000})
+	bm1 := goaring64.Of(1, 10, 100)
+	bm2 := goaring64.Of(2, 20, 200, 2000)
 
 	puffinBytes, offs, err := EncodePuffinDeletionVectors([]PuffinDeletionVectorEntry{
 		{ReferencedDataFile: "s3://lake/d1.parquet", SnapshotID: 1, SequenceNumber: 2, Bitmap: bm1},
@@ -432,8 +430,8 @@ func TestPuffinMultiDVPackedRangedGETAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadDeletionVector: %v", err)
 	}
-	if !got.Equals(bm2) {
-		t.Fatalf("DV2 bitmap mismatch: got %v want %v", got.ToArray(), bm2.ToArray())
+	if !got.Equal(bm2) {
+		t.Fatalf("DV2 bitmap mismatch: got %v want %v", got, bm2)
 	}
 	if store.getRanges.Load() != 1 || store.gets.Load() != 0 {
 		t.Fatalf("expected exactly 1 ranged GET and 0 full GETs, got ranges=%d gets=%d", store.getRanges.Load(), store.gets.Load())
@@ -441,7 +439,7 @@ func TestPuffinMultiDVPackedRangedGETAndCache(t *testing.T) {
 
 	// Second load hits cache -> 0 S3 calls.
 	got2, err := LoadDeletionVector(context.Background(), store, "lake", "", mc, dv2, nil)
-	if err != nil || !got2.Equals(bm2) {
+	if err != nil || !got2.Equal(bm2) {
 		t.Fatalf("cached LoadDeletionVector failed: err=%v", err)
 	}
 	if store.getRanges.Load() != 1 {
@@ -1117,9 +1115,8 @@ func TestDeletionVectorMetadataMismatch(t *testing.T) {
 	store := objstore.NewMemStore()
 	defer store.Close()
 
-	a, b := roaring64.New(), roaring64.New()
-	a.AddMany([]uint64{0, 1, 599, 600, 1199})
-	b.AddMany([]uint64{0, 2, 600, 701, 1199})
+	a := goaring64.Of(0, 1, 599, 600, 1199)
+	b := goaring64.Of(0, 2, 600, 701, 1199)
 	raw, off, err := EncodePuffinDeletionVectors([]PuffinDeletionVectorEntry{
 		{ReferencedDataFile: "s3://lake/a.parquet", SnapshotID: -1, SequenceNumber: -1, Bitmap: a},
 		{ReferencedDataFile: "s3://lake/b.parquet", SnapshotID: -1, SequenceNumber: -1, Bitmap: b},
@@ -1142,7 +1139,7 @@ func TestDeletionVectorMetadataMismatch(t *testing.T) {
 		DataFileRecordCount:    1200,
 		HasDataFileRecordCount: true,
 	}, nil)
-	if err != nil || !validB.Equals(b) {
+	if err != nil || !validB.Equal(b) {
 		t.Fatalf("valid load failed: err=%v bm=%v", err, validB)
 	}
 
@@ -1285,8 +1282,7 @@ func TestIcebergV3DVValidationSemanticsAndFormatVersions(t *testing.T) {
 		putMemBytes(t, store, "tbl/data/a.parquet", aBytes)
 		putMemBytes(t, store, "tbl/data/b.parquet", bBytes)
 
-		dvA := roaring64.New()
-		dvA.AddMany([]uint64{0, 2})
+		dvA := goaring64.Of(0, 2)
 		puffinBytes, offs, err := EncodePuffinDeletionVectors([]PuffinDeletionVectorEntry{
 			{ReferencedDataFile: "s3://v3-lake/tbl/data/a.parquet", SnapshotID: 10, SequenceNumber: 3, Bitmap: dvA},
 		})
@@ -1428,10 +1424,10 @@ func TestIcebergV3DVValidationSemanticsAndFormatVersions(t *testing.T) {
 		if len(files) != 2 {
 			t.Fatalf("got %d files, want 2", len(files))
 		}
-		if !files[0].PositionalDeletes.Equals(dvA) || !files[0].HasEqualityDeletes {
+		if !files[0].PositionalDeletes.Equal(dvA) || !files[0].HasEqualityDeletes {
 			t.Fatalf("file A unexpected deletes: pos=%v eq=%v", files[0].PositionalDeletes, files[0].HasEqualityDeletes)
 		}
-		if files[1].PositionalDeletes == nil || files[1].PositionalDeletes.GetCardinality() != 1 || !files[1].PositionalDeletes.Contains(1) || !files[1].HasEqualityDeletes {
+		if files[1].PositionalDeletes == nil || files[1].PositionalDeletes.Count() != 1 || !files[1].PositionalDeletes.Contains(1) || !files[1].HasEqualityDeletes {
 			t.Fatalf("file B unexpected deletes: pos=%v eq=%v", files[1].PositionalDeletes, files[1].HasEqualityDeletes)
 		}
 	})
@@ -1439,8 +1435,7 @@ func TestIcebergV3DVValidationSemanticsAndFormatVersions(t *testing.T) {
 	// 3. Reject duplicate applicable DVs and incomplete DV manifest entries.
 	t.Run("reject_duplicate_and_incomplete_dv_entries", func(t *testing.T) {
 		t.Parallel()
-		bm := roaring64.New()
-		bm.Add(0)
+		bm := goaring64.Of(0)
 		puffinBytes, offs, err := EncodePuffinDeletionVectors([]PuffinDeletionVectorEntry{
 			{ReferencedDataFile: "s3://dup-lake/tbl/data/a.parquet", SnapshotID: 1, SequenceNumber: 2, Bitmap: bm},
 		})
@@ -1592,8 +1587,7 @@ func TestIcebergV3DVValidationSemanticsAndFormatVersions(t *testing.T) {
 	// 4. Reject DV whose partition_spec_id or partition tuple disagrees with referenced_data_file.
 	t.Run("reject_dv_partition_spec_or_tuple_mismatch", func(t *testing.T) {
 		t.Parallel()
-		bm := roaring64.New()
-		bm.Add(0)
+		bm := goaring64.Of(0)
 		puffinBytes, offs, err := EncodePuffinDeletionVectors([]PuffinDeletionVectorEntry{
 			{ReferencedDataFile: "s3://spec-lake/tbl/data/a.parquet", SnapshotID: 1, SequenceNumber: 2, Bitmap: bm},
 		})
@@ -1713,13 +1707,13 @@ func TestPuffinLargeMultiBlobFooterAmortizationAndCache(t *testing.T) {
 
 	// Create 3 large DVs so total Puffin file exceeds puffinSpeculativeTailBytes (64 KiB)
 	// and blob 0 lies outside the 64 KiB tail window.
-	makeBM := func(start uint64) *roaring64.Bitmap {
-		bm := roaring64.New()
+	makeBM := func(start uint64) *goaring64.Bitmap {
+		var bd goaring64.Builder
 		for i := range uint64(30000) {
-			bm.Add(start + i*19)
+			bd.Add(start + i*19)
 		}
 
-		return bm
+		return bd.Bitmap(nil)
 	}
 	bm0, bm1, bm2 := makeBM(0), makeBM(1), makeBM(2)
 	puffinBytes, offs, err := EncodePuffinDeletionVectors([]PuffinDeletionVectorEntry{
@@ -1767,7 +1761,7 @@ func TestPuffinLargeMultiBlobFooterAmortizationAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadPositionDeletes cold: %v", err)
 	}
-	if !got["s3://lake/f0.parquet"].Equals(bm0) || !got["s3://lake/f1.parquet"].Equals(bm1) || !got["s3://lake/f2.parquet"].Equals(bm2) {
+	if !got["s3://lake/f0.parquet"].Equal(bm0) || !got["s3://lake/f1.parquet"].Equal(bm1) || !got["s3://lake/f2.parquet"].Equal(bm2) {
 		t.Fatal("decoded bitmaps mismatch")
 	}
 	// With FileSizeBytes known: 0 HEADs, 0 full GETs, and at most 1 tail GET + 1 GET per blob outside tail (<= 4).
@@ -1784,7 +1778,7 @@ func TestPuffinLargeMultiBlobFooterAmortizationAndCache(t *testing.T) {
 	if store.getRanges.Load() != rangesBefore || store.heads.Load() != 0 || store.gets.Load() != 0 {
 		t.Fatalf("expected 0 warm S3 calls, got delta ranges=%d", store.getRanges.Load()-rangesBefore)
 	}
-	if !gotWarm["s3://lake/f0.parquet"].Equals(bm0) {
+	if !gotWarm["s3://lake/f0.parquet"].Equal(bm0) {
 		t.Fatal("warm bitmap mismatch")
 	}
 }

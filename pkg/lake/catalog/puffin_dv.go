@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/RoaringBitmap/roaring/v2/roaring64"
+	"github.com/jpg/goaring/goaring64"
 	"github.com/pierrec/lz4/v4"
 
 	"github.com/lynxbase/lynxdb/pkg/lake/lxidx"
@@ -114,14 +114,14 @@ func buildParsedPuffinFooter(meta lxidx.PuffinFileMetadata, footerStart int64) (
 }
 
 // ParseDeletionVectorV1 validates and decodes an Apache Iceberg v3
-// deletion-vector-v1 blob payload into a *roaring64.Bitmap.
+// deletion-vector-v1 blob payload into a *goaring64.Bitmap.
 //
 // Spec layout (iceberg.apache.org/puffin-spec/#deletion-vector-v1):
 //   - 4-byte big-endian uint32: length of (magic + roaring64 bytes)
 //   - 4-byte magic: 0xD1 0xD3 0x39 0x64
 //   - N-byte portable 64-bit Roaring bitmap
 //   - 4-byte big-endian uint32: CRC-32 (IEEE) of (magic + roaring64 bytes)
-func ParseDeletionVectorV1(blob []byte) (*roaring64.Bitmap, error) {
+func ParseDeletionVectorV1(blob []byte) (*goaring64.Bitmap, error) {
 	if len(blob) < minDVFrameBytes {
 		return nil, fmt.Errorf("%w: truncated blob (%d bytes)", ErrInvalidDeletionVector, len(blob))
 	}
@@ -138,15 +138,11 @@ func ParseDeletionVectorV1(blob []byte) (*roaring64.Bitmap, error) {
 		return nil, fmt.Errorf("%w: crc32 mismatch got %#x want %#x", ErrInvalidDeletionVector, gotCRC, wantCRC)
 	}
 
-	roaringBytes := payload[4:]
-	bm := roaring64.New()
-	r := bytes.NewReader(roaringBytes)
-	n, err := bm.ReadFrom(r)
-	if err != nil {
+	// UnmarshalBinary copies the positions, because blob can be part of a larger
+	// buffer, and it rejects trailing bytes.
+	bm := new(goaring64.Bitmap)
+	if err := bm.UnmarshalBinary(payload[4:]); err != nil {
 		return nil, fmt.Errorf("%w: roaring64 decode: %v", ErrInvalidDeletionVector, err)
-	}
-	if n != int64(len(roaringBytes)) || r.Len() != 0 {
-		return nil, fmt.Errorf("%w: roaring64 trailing bytes (%d unread)", ErrInvalidDeletionVector, r.Len())
 	}
 
 	return bm, nil
@@ -154,23 +150,21 @@ func ParseDeletionVectorV1(blob []byte) (*roaring64.Bitmap, error) {
 
 // EncodeDeletionVectorV1 encodes bm into the Apache Iceberg v3 Puffin
 // deletion-vector-v1 wire format (length + magic + portable Roaring64 + CRC32).
-func EncodeDeletionVectorV1(bm *roaring64.Bitmap) ([]byte, error) {
+func EncodeDeletionVectorV1(bm *goaring64.Bitmap) ([]byte, error) {
 	if bm == nil {
-		bm = roaring64.New()
+		bm = new(goaring64.Bitmap)
 	}
-	var rb bytes.Buffer
-	if _, err := bm.WriteTo(&rb); err != nil {
+	payloadLen := 4 + bm.EncodedSize()
+	out := make([]byte, 0, 4+payloadLen+4)
+	out = binary.BigEndian.AppendUint32(out, uint32(payloadLen))
+	out = append(out, dvMagicBytes[:]...)
+	out, err := bm.AppendBinary(out)
+	if err != nil {
 		return nil, err
 	}
-	payloadLen := 4 + rb.Len()
-	out := make([]byte, 4+payloadLen+4)
-	binary.BigEndian.PutUint32(out[0:4], uint32(payloadLen))
-	copy(out[4:8], dvMagicBytes[:])
-	copy(out[8:4+payloadLen], rb.Bytes())
 	crc := crc32.ChecksumIEEE(out[4 : 4+payloadLen])
-	binary.BigEndian.PutUint32(out[4+payloadLen:], crc)
 
-	return out, nil
+	return binary.BigEndian.AppendUint32(out, crc), nil
 }
 
 // PuffinDeletionVectorEntry describes one deletion-vector-v1 blob to wrap in a
@@ -179,7 +173,7 @@ type PuffinDeletionVectorEntry struct {
 	ReferencedDataFile string
 	SnapshotID         int64
 	SequenceNumber     int64
-	Bitmap             *roaring64.Bitmap
+	Bitmap             *goaring64.Bitmap
 }
 
 // EncodePuffinDeletionVectors builds an Apache Iceberg v3 Puffin (PFA1) file
@@ -204,7 +198,7 @@ func EncodePuffinDeletionVectors(entries []PuffinDeletionVectorEntry) (fileBytes
 
 		props := map[string]string{
 			"referenced-data-file": e.ReferencedDataFile,
-			"cardinality":          fmt.Sprintf("%d", e.Bitmap.GetCardinality()),
+			"cardinality":          fmt.Sprintf("%d", e.Bitmap.Count()),
 		}
 		blobs = append(blobs, lxidx.PuffinBlobMetadata{
 			Type:             PuffinDeletionVectorBlobType,
@@ -233,7 +227,7 @@ func EncodePuffinDeletionVectors(entries []PuffinDeletionVectorEntry) (fileBytes
 	return buf.Bytes(), offsets, nil
 }
 
-func decodePuffinDVBlob(raw []byte, codec string) (*roaring64.Bitmap, error) {
+func decodePuffinDVBlob(raw []byte, codec string) (*goaring64.Bitmap, error) {
 	switch codec {
 	case "", "none":
 	case "lz4":
@@ -265,7 +259,7 @@ func parseFooterCardinality(props map[string]string) (val int64, present bool, e
 
 // ReadPuffinDeletionVectors extracts and validates all deletion-vector-v1
 // bitmaps keyed by their referenced-data-file URI from a Puffin (PFA1) file.
-func ReadPuffinDeletionVectors(puffinBytes []byte, defaultBucket string) (map[string]*roaring64.Bitmap, error) {
+func ReadPuffinDeletionVectors(puffinBytes []byte, defaultBucket string) (map[string]*goaring64.Bitmap, error) {
 	if len(puffinBytes) < puffinMinContainerBytes || string(puffinBytes[:puffinMagicBytesLen]) != lxidx.PuffinMagic {
 		return nil, fmt.Errorf("%w: invalid puffin header", ErrInvalidDeletionVector)
 	}
@@ -273,7 +267,7 @@ func ReadPuffinDeletionVectors(puffinBytes []byte, defaultBucket string) (map[st
 	if err != nil {
 		return nil, fmt.Errorf("%w: parse puffin footer: %v", ErrInvalidDeletionVector, err)
 	}
-	out := make(map[string]*roaring64.Bitmap)
+	out := make(map[string]*goaring64.Bitmap)
 	for _, b := range meta.Blobs {
 		if b.Type != PuffinDeletionVectorBlobType {
 			continue
@@ -298,9 +292,9 @@ func ReadPuffinDeletionVectors(puffinBytes []byte, defaultBucket string) (map[st
 		if err != nil {
 			return nil, err
 		}
-		if hasCard && bm.GetCardinality() != uint64(footerCard) {
+		if hasCard && bm.Count() != uint64(footerCard) {
 			return nil, fmt.Errorf("%w: puffin blob cardinality %d != footer cardinality %d for %q",
-				ErrInvalidDeletionVector, bm.GetCardinality(), footerCard, canon)
+				ErrInvalidDeletionVector, bm.Count(), footerCard, canon)
 		}
 		out[canon] = bm
 	}
@@ -309,7 +303,7 @@ func ReadPuffinDeletionVectors(puffinBytes []byte, defaultBucket string) (map[st
 }
 
 // LoadDeletionVector loads and verifies a single Iceberg v3 Puffin
-// deletion-vector-v1 blob into a *roaring64.Bitmap. It validates the blob
+// deletion-vector-v1 blob into a *goaring64.Bitmap. It validates the blob
 // coordinates, target data file reference, exact frame length, CRC32, decoded
 // cardinality, and row-position bounds against both the manifest metadata and
 // the Puffin footer (cached by immutable object identity).
@@ -321,7 +315,7 @@ func LoadDeletionVector(
 	metaCache *MetadataCache,
 	dv *DeletionVectorRef,
 	budget *mem.Budget,
-) (*roaring64.Bitmap, error) {
+) (*goaring64.Bitmap, error) {
 	return loadDeletionVectorWithFooters(ctx, store, bucket, keyPrefix, metaCache, nil, dv, budget)
 }
 
@@ -334,7 +328,7 @@ func loadDeletionVectorWithFooters(
 	localFooters map[string]localPuffinFooterEntry,
 	dv *DeletionVectorRef,
 	budget *mem.Budget,
-) (*roaring64.Bitmap, error) {
+) (*goaring64.Bitmap, error) {
 	if dv == nil {
 		return nil, nil
 	}
@@ -378,7 +372,7 @@ func loadDeletionVectorWithFooters(
 			return nil, fmt.Errorf("catalog: puffin dv %q: %w", dv.FilePath, err)
 		}
 
-		var bm *roaring64.Bitmap
+		var bm *goaring64.Bitmap
 		var hit bool
 		if metaCache != nil {
 			bm, hit = metaCache.getPuffinDV(canonURI, dv.ContentOffset, dv.ContentSizeInBytes)
@@ -580,15 +574,15 @@ func validateDVAgainstFooter(
 	return blobMeta, nil
 }
 
-func validateDecodedDV(bm *roaring64.Bitmap, dv *DeletionVectorRef, checkCardinality bool) error {
-	if checkCardinality && bm.GetCardinality() != uint64(dv.Cardinality) {
+func validateDecodedDV(bm *goaring64.Bitmap, dv *DeletionVectorRef, checkCardinality bool) error {
+	if checkCardinality && bm.Count() != uint64(dv.Cardinality) {
 		return fmt.Errorf("%w: decoded cardinality %d != manifest record_count %d",
-			ErrInvalidDeletionVector, bm.GetCardinality(), dv.Cardinality)
+			ErrInvalidDeletionVector, bm.Count(), dv.Cardinality)
 	}
 	if (dv.HasDataFileRecordCount || dv.DataFileRecordCount > 0) && !bm.IsEmpty() {
-		if dv.DataFileRecordCount <= 0 || bm.Maximum() >= uint64(dv.DataFileRecordCount) {
+		if last, _ := bm.Max(); dv.DataFileRecordCount <= 0 || last >= uint64(dv.DataFileRecordCount) {
 			return fmt.Errorf("%w: deleted row position %d out of bounds for data file record_count %d",
-				ErrInvalidDeletionVector, bm.Maximum(), dv.DataFileRecordCount)
+				ErrInvalidDeletionVector, last, dv.DataFileRecordCount)
 		}
 	}
 

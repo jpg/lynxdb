@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RoaringBitmap/roaring/v2/roaring64"
+	"github.com/jpg/goaring/goaring64"
 	"github.com/lynxbase/parquet-go"
 	"github.com/lynxbase/parquet-go/format"
 
@@ -288,8 +288,7 @@ func TestIcebergV2AndV3DeletesZeroStage2PayloadForDeletedRows(t *testing.T) {
 
 	// Puffin v3 deletion-vector-v1 deleting positions {0, 1, 2, 3, 5}
 	// (conforming v3 writer: incorporates legacy v2 positional delete {3}).
-	dvBM := roaring64.New()
-	dvBM.AddMany([]uint64{0, 1, 2, 3, 5})
+	dvBM := goaring64.Of(0, 1, 2, 3, 5)
 	puffinBytes, dvOffs, err := catalog.EncodePuffinDeletionVectors([]catalog.PuffinDeletionVectorEntry{
 		{ReferencedDataFile: "s3://lake/tbl/data/d1.parquet", SnapshotID: 10, SequenceNumber: 3, Bitmap: dvBM},
 	})

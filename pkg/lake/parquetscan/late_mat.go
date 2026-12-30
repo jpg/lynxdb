@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/RoaringBitmap/roaring/v2/roaring64"
+	"github.com/jpg/goaring/goaring64"
 	"github.com/lynxbase/parquet-go/format"
 
 	"github.com/lynxbase/lynxdb/pkg/colstore/exec"
@@ -417,7 +417,7 @@ func scanRowGroup(
 	tree *predNode,
 	req exec.ExternalScanReq,
 	deletes lake.DeleteBitmap,
-	posDeletes *roaring64.Bitmap,
+	posDeletes *goaring64.Bitmap,
 	eqDeletes []*catalog.EqualityDeleteFilter,
 	reader *parquetpage.Reader,
 	st *rgWorkerState,
@@ -433,7 +433,7 @@ func scanRowGroup(
 		return nil
 	}
 
-	// Fast check: advance the Roaring64 iterator directly to rgBase in
+	// Fast check: move the Roaring64 cursor directly to rgBase in
 	// O(log containers). If no deleted rows fall in [rgBase, rgBase+numRows),
 	// zero bitmap memory is touched. If all numRows are deleted, skip the row
 	// group before touching any dictionary, page index, Stage 1, or Stage 2 bytes.
@@ -441,9 +441,10 @@ func scanRowGroup(
 	if posDeletes != nil && !posDeletes.IsEmpty() {
 		lo := uint64(rgBase)
 		hi := uint64(rgBase + int64(numRows))
-		it := posDeletes.Iterator()
-		it.AdvanceIfNeeded(lo)
-		if it.HasNext() && it.PeekNext() < hi {
+		c := posDeletes.Cursor()
+		c.Seek(lo)
+		var buf [256]uint64
+		if n := c.Fill(buf[:]); n > 0 && buf[0] < hi {
 			words := vec.BitmapWords(numRows)
 			if cap(st.delBitsBuf) < words {
 				st.delBitsBuf = make(vec.Bitmap, words)
@@ -452,13 +453,14 @@ func scanRowGroup(
 				clear(st.delBitsBuf)
 			}
 			delCount := 0
-			for it.HasNext() {
-				pos := it.Next()
-				if pos >= hi {
-					break
+			for ; n > 0 && buf[0] < hi; n = c.Fill(buf[:]) {
+				for _, pos := range buf[:n] {
+					if pos >= hi {
+						break
+					}
+					st.delBitsBuf.Set(int(pos - lo))
+					delCount++
 				}
-				st.delBitsBuf.Set(int(pos - lo))
-				delCount++
 			}
 			if delCount >= numRows {
 				return nil

@@ -13,7 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/RoaringBitmap/roaring/v2/roaring64"
+	"github.com/jpg/goaring/goaring64"
 
 	"github.com/lynxbase/lynxdb/pkg/auth"
 	"github.com/lynxbase/lynxdb/pkg/colstore/exec"
@@ -48,7 +48,7 @@ type fileTarget struct {
 	size       int64
 	etag       string
 	hiveParts  map[string]string
-	posDeletes *roaring64.Bitmap
+	posDeletes *goaring64.Bitmap
 	eqDeletes  []*catalog.EqualityDeleteFilter
 }
 
@@ -309,7 +309,7 @@ func (s *Source) Scan(ctx context.Context, req exec.ExternalScanReq, fn func(wor
 		hasTimeSlot   bool
 		reader        *parquetpage.Reader
 		rgBaseOffsets []int64
-		posDeletes    *roaring64.Bitmap
+		posDeletes    *goaring64.Bitmap
 		eqDeletes     []*catalog.EqualityDeleteFilter
 	}
 
